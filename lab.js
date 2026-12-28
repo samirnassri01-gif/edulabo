@@ -322,9 +322,8 @@ export function buildLab({ high = false } = {}) {
   bt.position.y = 0.0625; bottle.add(bt);
   const bcap = new T.Mesh(cyl(0.013, 0.015, 0.02, 12), M.gold);
   bcap.position.y = 0.135; bottle.add(bcap);
-  const bLabel = new T.Mesh(new T.PlaneGeometry(0.048, 0.036), new T.MeshBasicMaterial({
-    map: labelTexture(['NaOH', '0,10 mol/L']),
-  }));
+  const bLabelMat = new T.MeshBasicMaterial({ map: labelTexture(['NaOH', '0,10 mol/L']) });
+  const bLabel = new T.Mesh(new T.PlaneGeometry(0.048, 0.036), bLabelMat);
   bLabel.position.set(0, 0.06, 0.0302);
   bottle.add(bLabel);
 
@@ -386,6 +385,11 @@ export function buildLab({ high = false } = {}) {
     root, M, beaker, liquid, surf, bar, bLiquid, meniscus, probe, pipette, screen, drawScreen,
     stream, drops, ripples, knob, beakerGroup: beaker, bottle, bottle2, stirrer, plate,
     vortex, plume, meniscusB,
+    setTitrantLabel(lines) {
+      if (bLabelMat.map) bLabelMat.map.dispose();
+      bLabelMat.map = labelTexture(lines);
+      bLabelMat.needsUpdate = true;
+    },
     setBuretteFraction(f) {
       const h = Math.max(0.001, f * (LAB.gradTop - LAB.gradBottom));
       bLiquid.scale.y = h;

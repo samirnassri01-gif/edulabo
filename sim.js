@@ -10,6 +10,8 @@ export const MODES = {
     title: 'Acide chlorhydrique + soude',
     acid: 'acide chlorhydrique HCl',
     base: 'soude NaOH',
+    shortAcid: 'HCl',
+    shortBase: 'NaOH',
     Ca: 0.10, Va: 10.0, Cb: 0.10, pKa: null,
     indicator: true,
     note: 'acide fort / base forte',
@@ -24,6 +26,19 @@ export const MODES = {
     note: 'acide faible / base forte, phénolphtaléine',
   },
 };
+
+export function equation(cfg) {
+  if (cfg.id === 'weak') {
+    return {
+      bilan: 'CH₃COOH + NaOH → CH₃COO⁻ + Na⁺ + H₂O',
+      net: 'CH₃COOH + OH⁻ → CH₃COO⁻ + H₂O',
+    };
+  }
+  return {
+    bilan: 'HCl + NaOH → Na⁺ + Cl⁻ + H₂O',
+    net: 'H₃O⁺ + OH⁻ → 2 H₂O',
+  };
+}
 
 export const DROP_VOLUME = 0.05;     // mL par goutte
 export const BURETTE_MAX = 25.0;     // mL
@@ -51,22 +66,43 @@ export class Experiment {
     this.points = [];
     this.lastRecorded = -1;
     this.eq = null;
-    this.veTheorique = volumeEquivalent(c.Ca, c.Va, c.Cb);
+    this.veTheorique = this.direction === 'acid'
+      ? (c.Cb * c.Va) / c.Ca
+      : volumeEquivalent(c.Ca, c.Va, c.Cb);
     this.meter.reset();
-    this.meter.setTarget(pHExact(c.Ca, c.Va, c.Cb, 0, c.pKa));
-    this.meter.value = pHExact(c.Ca, c.Va, c.Cb, 0, c.pKa);
+    this.meter.setTarget(this.direction === 'acid'
+      ? pHExact(c.Ca, 0, c.Cb, c.Va, c.pKa)
+      : pHExact(c.Ca, c.Va, c.Cb, 0, c.pKa));
+    this.meter.value = this.meter.target;
     this.drops = 0;
     this.warnedFast = false;
     this.lastSample = 0;
     this.vMixed = 0;        // volume réellement homogénéisé (ce que voit l'électrode)
     this.stir = 1;          // 0 = agitation arrêtée, 0.5 = douce, 1 = forte
     this.studentVe = null;  // volume équivalent lu par l'élève sur la courbe
+    if (this.direction == null) this.direction = 'base';  // 'base' = soude dans la burette
   }
 
-  // pH vu par l'électrode : calculé sur la part effectivement mélangée
-  get pH() { return pHExact(this.cfg.Ca, this.cfg.Va, this.cfg.Cb, this.vMixed, this.cfg.pKa); }
-  // pH qu'aurait la solution si tout était mélangé (sert au calcul du panache)
-  get pHDelivered() { return pHExact(this.cfg.Ca, this.cfg.Va, this.cfg.Cb, this.vAdded, this.cfg.pKa); }
+  // Volume initial dans le bécher (mL) : l'acide en sens normal, la soude en sens inverse.
+  get vBeaker() { return this.cfg.Va; }
+  // pH vu par l'électrode : calculé sur la part effectivement mélangée.
+  // Sens 'base' : acide au bécher, soude versée. Sens 'acid' : l'inverse.
+  get pH() {
+    const c = this.cfg;
+    return this.direction === 'base'
+      ? pHExact(c.Ca, c.Va, c.Cb, this.vMixed, c.pKa)
+      : pHExact(c.Ca, this.vMixed, c.Cb, c.Va, c.pKa);
+  }
+  get pHDelivered() {
+    const c = this.cfg;
+    return this.direction === 'base'
+      ? pHExact(c.Ca, c.Va, c.Cb, this.vAdded, c.pKa)
+      : pHExact(c.Ca, this.vAdded, c.Cb, c.Va, c.pKa);
+  }
+  setDirection(d) { this.direction = d === 'acid' ? 'acid' : 'base'; }
+  // nom de ce qui est versé et de ce qui est dans le bécher
+  get titrant() { return this.direction === 'base' ? this.cfg.base : this.cfg.acid; }
+  get titrated() { return this.direction === 'base' ? this.cfg.acid : this.cfg.base; }
   // constante de temps d'homogénéisation, en secondes
   mixTau() { return this.stir > 0.6 ? 0.45 : this.stir > 0.2 ? 2.0 : 12; }
   setStir(v) { this.stir = v; }
@@ -145,8 +181,12 @@ export class Experiment {
       caTheorique: c.Ca,
       veTheorique: this.veTheorique,
       ecart: ca != null ? ((ca - c.Ca) / c.Ca) * 100 : null,
-      pHinitial: pHExact(c.Ca, c.Va, c.Cb, 0, c.pKa),
-      pHequivalent: pHExact(c.Ca, c.Va, c.Cb, this.veTheorique, c.pKa),
+      pHinitial: this.direction === 'acid'
+        ? pHExact(c.Ca, 0, c.Cb, c.Va, c.pKa)
+        : pHExact(c.Ca, c.Va, c.Cb, 0, c.pKa),
+      pHequivalent: this.direction === 'acid'
+        ? pHExact(c.Ca, this.veTheorique, c.Cb, c.Va, c.pKa)
+        : pHExact(c.Ca, c.Va, c.Cb, this.veTheorique, c.pKa),
     };
   }
 

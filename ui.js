@@ -14,14 +14,20 @@ export function createUI({ exp, curve, actions }) {
     sheetClose: $('sheetClose'), tapHint: $('tapHint'), mode: $('btnMode'), subtitle: $('subtitle'),
     loupe: $('loupe'), loupeCv: $('loupeCv'), readRow: $('readRow'), veSlider: $('veSlider'),
     veVal: $('veVal'), btnStir: $('btnStir'), perfChip: $('perfChip'),
+    eqSense: $('eqSense'), eqLine: $('eqLine'), btnFlip: $('btnFlip'),
   };
 
-  const STEP_LABELS = [
-    'Pipetter 10,0 mL d\'acide et les verser dans le bécher',
-    'Plonger l\'électrode du pH-mètre dans la solution',
-    'Remplir la burette de soude jusqu\'à la graduation 0',
-    'Mettre l\'agitation magnétique en route',
-  ];
+  function stepLabels(state) {
+    const acidInBeaker = state.direction !== 'acid';
+    const inBeaker = acidInBeaker ? 'd\'acide chlorhydrique' : 'de soude';
+    const inBurette = acidInBeaker ? 'de soude' : 'd\'acide chlorhydrique';
+    return [
+      `Pipetter 10,0 mL ${inBeaker} et les verser dans le bécher`,
+      'Plonger l\'électrode du pH-mètre dans la solution',
+      `Remplir la burette ${inBurette} jusqu'à la graduation 0`,
+      'Mettre l\'agitation magnétique en route',
+    ];
+  }
 
   let lastToastAt = 0;
 
@@ -81,7 +87,7 @@ export function createUI({ exp, curve, actions }) {
 
   function refreshSteps(state) {
     el.steps.innerHTML = '';
-    STEP_LABELS.forEach((label, i) => {
+    stepLabels(state).forEach((label, i) => {
       const li = document.createElement('li');
       if (state.steps[i]) li.className = 'done';
       li.innerHTML = `<span class="dot">${state.steps[i] ? '✓' : i + 1}</span><span class="lbl">${label}</span>`;
@@ -171,8 +177,10 @@ export function createUI({ exp, curve, actions }) {
           <h3>Par le calcul</h3>
           <p class="note">C<sub>A</sub> = C<sub>B</sub> × V<sub>E</sub> / V<sub>A</sub> =
           ${fmt(c.Cb, 2)} × ${fmt(r.ve)} / ${fmt(c.Va, 1)} = ${fmt(r.ca, 3)} mol/L.</p>
-          ${exp.eq ? `<p class="note">Contrôle : la lecture automatique du saut donne
-            ${fmt(exp.eq.volume)} mL. Écart avec ta lecture : ${fmt(r.ve - exp.eq.volume, 2)} mL.</p>` : ''}
+          ${exp.eq ? `<div class="kv"><span>Équivalence détectée par l'app</span>
+            <b style="color:#0b6b4a">${fmt(exp.eq.volume)} mL</b></div>
+          <p class="note">Ta lecture et la détection automatique diffèrent de
+            ${fmt(r.ve - exp.eq.volume, 2)} mL.</p>` : ''}
           <h3>Repères de l'expérience</h3>
           <div class="kv"><span>pH initial</span><b>${fmt(r.pHinitial)}</b></div>
           <div class="kv"><span>pH à l'équivalence (théorie)</span><b>${fmt(r.pHequivalent)}</b></div>
@@ -220,6 +228,7 @@ export function createUI({ exp, curve, actions }) {
   document.getElementById('btnReset').addEventListener('click', () => { actions.reset(); });
   el.mode.addEventListener('click', () => actions.mode());
   el.btnStir.addEventListener('click', () => actions.stir());
+  el.btnFlip.addEventListener('click', () => actions.flip());
   el.veSlider.addEventListener('input', () => actions.readVe(parseFloat(el.veSlider.value)));
 
   // --- mise à jour
@@ -260,6 +269,12 @@ export function createUI({ exp, curve, actions }) {
       el.pourLabel.textContent = s.pouring ? 'Refermer le robinet' : 'Ouvrir le robinet';
     }
     if (s.stepsDirty) refreshSteps(s);
+    if (s.eqSense && el._eq !== s.eqSense + s.eqLine) {
+      el._eq = s.eqSense + s.eqLine;
+      el.eqSense.textContent = s.eqSense;
+      el.eqLine.textContent = s.eqLine;
+    }
+    el.btnFlip.textContent = s.direction === 'acid' ? 'Acide → base' : 'Base → acide';
     if (s.mode !== el._mode) {
       el._mode = s.mode;
       el.mode.textContent = s.mode === 'strong' ? 'Acide faible' : 'Acide fort';

@@ -9,6 +9,7 @@ export class CurveView {
     this.points = [];
     this.eq = null;
     this.cursor = null;
+    this.autoVe = null;
     this.vNow = 0;
     this.xMax = 20;
     this.hoverV = null;
@@ -29,6 +30,7 @@ export class CurveView {
   setPoints(pts) { this.points = pts; this.draw(); }
   setEquivalence(eq) { this.eq = eq; this.draw(); }
   setCursor(v) { this.cursor = v; this.draw(); }
+  setAutoVe(v) { this.autoVe = v; this.draw(); }
   setCurrent(v) { this.vNow = v; this.draw(); }
 
   draw() {
@@ -83,6 +85,21 @@ export class CurveView {
       g.font = '700 9.5px ui-monospace, monospace';
       g.textAlign = 'left'; g.textBaseline = 'top';
       g.fillText(`V_E ${this.eq.volume.toFixed(2).replace('.', ',')} mL`, Math.min(xe + 3, w - 74), padT + 2);
+    }
+
+    // équivalence détectée par l'app
+    if (this.autoVe != null && this.autoVe > 0) {
+      const xa = X(Math.min(this.autoVe, xMax));
+      g.save();
+      g.strokeStyle = '#12805c';
+      g.lineWidth = 1.4;
+      g.setLineDash([2, 3]);
+      g.beginPath(); g.moveTo(xa, padT); g.lineTo(xa, padT + ih); g.stroke();
+      g.restore();
+      g.fillStyle = '#0b6b4a';
+      g.font = '700 9px ui-monospace, monospace';
+      g.textAlign = 'left'; g.textBaseline = 'top';
+      g.fillText(`auto ${this.autoVe.toFixed(2).replace('.', ',')}`, Math.min(xa + 3, w - 62), padT + ih - 22);
     }
 
     // règle posée par l'élève

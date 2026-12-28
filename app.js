@@ -3,7 +3,7 @@
 import * as THREE from './three.module.min.js';
 import { createStage } from './scene.js';
 import { buildLab, LAB } from './lab.js';
-import { Experiment, DROP_VOLUME } from './sim.js';
+import { Experiment, DROP_VOLUME, equation } from './sim.js';
 import { CurveView } from './curve.js';
 import { createUI } from './ui.js';
 
@@ -41,6 +41,7 @@ function rebuildLab(high) {
   lab.setBeakerVolume((exp.steps[0] ? exp.cfg.Va : 0) + exp.vAdded);
   const col = exp.liquidColor();
   lab.setLiquidColor(col.hex, col.opacity);
+  lab.setTitrantLabel([exp.direction === 'base' ? exp.cfg.shortBase : exp.cfg.shortAcid, '0,10 mol/L']);
   stirOn = !!exp.steps[3];
 }
 
@@ -197,6 +198,14 @@ const ui = createUI({
     },
     finish: () => { exp.phase = 'done'; ui.openSheet('result'); },
     readVe: (v) => { exp.studentVe = v; curve.setCursor(v); },
+    flip: () => {
+      exp.setDirection(exp.direction === 'base' ? 'acid' : 'base');
+      resetAll();
+      lab.setTitrantLabel([exp.direction === 'base' ? exp.cfg.shortBase : exp.cfg.shortAcid, '0,10 mol/L']);
+      ui.toast(exp.direction === 'base'
+        ? 'Sens inversé : la soude est versée sur l\'acide.'
+        : 'Sens inversé : l\'acide est versé sur la soude.', true);
+    },
     stats,
     setQuality: (q) => {
       if (q === 'auto') applyTier(probe.done ? probe.tier : 'light', 'auto');
@@ -300,6 +309,7 @@ function frame(now) {
   }
 
   if (ev.recorded) curve.setPoints(exp.points);
+  if (ev.equivalence || (!curve.autoVe && exp.eq)) curve.setAutoVe(exp.eq ? exp.eq.volume : null);
   // pas d'annonce automatique de l'équivalence : c'est à l'élève de la lire
   if (ev.empty) ui.toast('Burette vide : remets de la soude pour continuer.');
   if (!ev.equivalence && exp.flow > 1.0 && !exp.warnedFast &&
@@ -310,10 +320,15 @@ function frame(now) {
   curve.setCurrent(exp.vAdded);
 
   const canFinish = exp.phase !== 'setup' && exp.vAdded >= 6;
+  const eqTxt = equation(exp.cfg);
+  const eqSense = exp.direction === 'base'
+    ? `Soude versée sur ${exp.cfg.acid}`
+    : `Acide versé sur ${exp.cfg.base}`;
   ui.update({
     pH: shownPH, vAdded: exp.vAdded, burette: exp.burette,
     phase: exp.phase, steps: exp.steps, stepsDirty, pouring,
     canFinish, mode, stir: exp.stir, ve: exp.studentVe,
+    direction: exp.direction, eqSense, eqLine: eqTxt.bilan,
   });
   stepsDirty = false;
 
