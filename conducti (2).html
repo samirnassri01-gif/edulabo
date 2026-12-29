@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>EduLabo — Dosage conductimétrique</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <a class="round back" href="experiences.html" aria-label="Expériences">‹</a>
+    <div class="brand">
+      <div class="logo">EL</div>
+      <div class="titles">
+        <h1>Conductimétrie</h1>
+        <p id="subtitle">Dosage conductimétrique · 2BAC PC / SM</p>
+      </div>
+    </div>
+    <div class="topActions">
+      <button id="btnSettings" class="round" aria-label="Réglages">⚙</button>
+      <button id="btnHelp" class="round" aria-label="Aide">?</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="gl"></canvas>
+
+    <div id="hudTop">
+      <span id="phaseChip" class="tag">1 · Montage</span>
+      <span id="perfChip" class="tag mono" hidden>—</span>
+    </div>
+
+    <div id="eqStrip" class="eqStrip">
+      <span class="eqSense">Soude versée sur l'acide chlorhydrique</span>
+      <span class="eqLine">H₃O⁺ + Cl⁻ + Na⁺ + OH⁻ → 2 H₂O + Na⁺ + Cl⁻</span>
+    </div>
+
+    <div id="tapHint" class="tapHint" hidden>Touche le robinet de la burette</div>
+    <div id="toast" class="toast" hidden></div>
+  </main>
+
+  <section id="console">
+    <div class="gauges">
+      <div class="gauge ph">
+        <span class="k">Conductimètre</span>
+        <span id="sRead" class="v">0,00<small> mS/cm</small></span>
+      </div>
+      <div class="gauge">
+        <span class="k">Versé</span>
+        <span id="vRead" class="v">0,00<small> mL</small></span>
+      </div>
+      <div class="gauge">
+        <span class="k">Burette</span>
+        <span id="bRead" class="v">25,00<small> mL</small></span>
+      </div>
+    </div>
+
+    <div id="setupPanel" class="setupPanel">
+      <h2>Monter l'expérience</h2>
+      <ol id="steps"></ol>
+      <p class="hint">Touche une étape pour la réaliser.</p>
+    </div>
+
+    <div class="curveWrap">
+      <canvas id="plot"></canvas>
+      <span id="curveBadge" class="badge">σ en mS/cm · V en mL</span>
+    </div>
+
+    <div class="controls" id="pourRow" hidden>
+      <button id="btnPour" class="pour">
+        <span id="pourLabel">Ouvrir le robinet</span>
+        <small>maintenir appuyé</small>
+      </button>
+      <div class="speeds" id="speeds">
+        <button class="chip" data-rate="0.06">Goutte</button>
+        <button class="chip active" data-rate="0.5">Lent</button>
+        <button class="chip" data-rate="3">Rapide</button>
+      </div>
+    </div>
+
+    <div class="controls" id="finishRow" hidden>
+      <button id="btnFinish" class="gold">Exploiter la courbe</button>
+    </div>
+
+    <nav class="footbar">
+      <button id="btnReset" class="ghost">Recommencer</button>
+      <button id="btnData" class="ghost">Mesures</button>
+      <a class="ghost" href="experiences.html">Expériences</a>
+    </nav>
+  </section>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheetInner">
+      <div class="sheetHead">
+        <h2 id="sheetTitle">Titre</h2>
+        <button id="sheetClose" class="round" aria-label="Fermer">×</button>
+      </div>
+      <div id="sheetBody" class="sheetBody"></div>
+    </div>
+  </div>
+
+</div>
+<script type="importmap">
+{"imports":{"three":"./three.module.min.js"}}
+</script>
+<script type="module" src="app-conducti.js"></script>
+</body>
+</html>

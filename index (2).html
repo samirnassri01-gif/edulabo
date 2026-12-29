@@ -19,6 +19,7 @@
       </div>
     </div>
     <div class="topActions">
+      <a class="round" href="experiences.html" aria-label="Expériences" style="text-decoration:none;font-size:13px;font-weight:700">☰</a>
       <button id="btnSettings" class="round" aria-label="Réglages">⚙</button>
       <button id="btnHelp" class="round" aria-label="Aide">?</button>
     </div>
@@ -36,6 +37,11 @@
     <div id="loupe" class="loupe" hidden>
       <canvas id="loupeCv" width="132" height="212"></canvas>
       <span>lecture</span>
+    </div>
+
+    <div id="eqStrip" class="eqStrip">
+      <span id="eqSense" class="eqSense">Soude versée sur l'acide</span>
+      <span id="eqLine" class="eqLine">HCl + NaOH → Na⁺ + Cl⁻ + H₂O</span>
     </div>
 
     <div id="tapHint" class="tapHint" hidden>Touche le robinet de la burette</div>
@@ -96,6 +102,7 @@
     <nav class="footbar">
       <button id="btnReset" class="ghost">Recommencer</button>
       <button id="btnData" class="ghost">Mesures</button>
+      <button id="btnFlip" class="ghost">Inverser</button>
       <button id="btnMode" class="ghost">Acide faible</button>
     </nav>
   </section>
