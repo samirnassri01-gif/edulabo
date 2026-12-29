@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<title>EduLabo — Acide chlorhydrique et métaux</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+
+  <header id="topbar">
+    <a class="round back" href="experiences.html" aria-label="Expériences">‹</a>
+    <div class="brand">
+      <div class="logo">EL</div>
+      <div class="titles">
+        <h1>Acide + métaux</h1>
+        <p id="subtitle">Action de l'acide chlorhydrique · 3AC</p>
+      </div>
+    </div>
+    <div class="topActions">
+      <button id="btnSettings" class="round" aria-label="Réglages">⚙</button>
+      <button id="btnHelp" class="round" aria-label="Aide">?</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="gl"></canvas>
+    <div id="hudTop">
+      <span id="phaseChip" class="tag">Choisis un métal</span>
+      <span id="perfChip" class="tag mono" hidden>—</span>
+    </div>
+    <div id="eqStrip" class="eqStrip">
+      <span class="eqSense" id="eqSense">Acide chlorhydrique 0,5 mol/L</span>
+      <span class="eqLine" id="eqLine">M + n H₃O⁺ → Mⁿ⁺ + n/2 H₂ + n H₂O</span>
+    </div>
+    <div id="toast" class="toast" hidden></div>
+  </main>
+
+  <section id="console">
+    <div class="gauges">
+      <div class="gauge ph">
+        <span class="k">Métal restant</span>
+        <span id="massRead" class="v">—</span>
+      </div>
+      <div class="gauge">
+        <span class="k">Dihydrogène</span>
+        <span id="gasRead" class="v">0<small> mL</small></span>
+      </div>
+      <div class="gauge">
+        <span class="k">Temps</span>
+        <span id="timeRead" class="v">0,0<small> s</small></span>
+      </div>
+    </div>
+
+    <div class="pickRow" id="metals"></div>
+
+    <div class="controls" id="actRow">
+      <button id="btnDip" class="pour"><span id="dipLabel">Plonger le métal</span><small>dans l'acide</small></button>
+      <button id="btnGas" class="ghost" disabled style="flex:0 0 96px">Test du gaz</button>
+    </div>
+
+    <div class="controls" id="finishRow" hidden>
+      <button id="btnFinish" class="gold">Conclure</button>
+    </div>
+
+    <nav class="footbar">
+      <button id="btnReset" class="ghost">Recommencer</button>
+      <button id="btnData" class="ghost">Observations</button>
+      <a class="ghost" href="experiences.html">Expériences</a>
+    </nav>
+  </section>
+
+  <div id="sheet" class="sheet" hidden>
+    <div class="sheetInner">
+      <div class="sheetHead">
+        <h2 id="sheetTitle">Titre</h2>
+        <button id="sheetClose" class="round" aria-label="Fermer">×</button>
+      </div>
+      <div id="sheetBody" class="sheetBody"></div>
+    </div>
+  </div>
+
+</div>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.min.js"}}
+</script>
+<script type="module" src="app-metaux.js"></script>
+</body>
+</html>

@@ -88,6 +88,102 @@ export function concentrationFromVe(Cb, Ve, Va) {
   return (Cb * Ve) / Va;
 }
 
+/* ================= Conductimétrie =================
+   Conductivités molaires ioniques limites à 25 °C, en S·m²/mol.
+   Ce sont les valeurs de tables ; elles servent au calcul, pas à l'affichage. */
+export const LAMBDA = {
+  H: 0.03498, OH: 0.01980, Na: 0.00501, Cl: 0.00763,
+};
+
+/* Conductivité d'un mélange acide fort + base forte, en mS/cm.
+   σ = Σ λi·Ci avec Ci en mol/m³, puis conversion 1 S/m = 10 mS/cm.
+   Les concentrations viennent du même bilan que le pH : rien n'est tracé d'avance. */
+export function conductivity(Ca, Va, Cb, Vb) {
+  const Vt = (Va + Vb) / 1000;              // litres
+  if (Vt <= 0) return 0;
+  const nA = (Ca * Va) / 1000;              // mol d'acide versés au départ
+  const nB = (Cb * Vb) / 1000;              // mol de soude versées
+  let nH, nOH;
+  if (Math.abs(nB - nA) < 1e-12) { nH = Math.sqrt(KW); nOH = nH; }   // neutralité exacte
+  else if (nB < nA) { nH = (nA - nB) / Vt; nOH = KW / nH; }
+  else { nOH = (nB - nA) / Vt; nH = KW / nOH; }
+  const cNa = nB / Vt, cCl = nA / Vt;       // mol/L
+  const sigma = (LAMBDA.H * nH + LAMBDA.OH * nOH + LAMBDA.Na * cNa + LAMBDA.Cl * cCl) * 1000;
+  return sigma * 10;                        // mS/cm
+}
+
+/* Conductimètre de paillasse : réponse plus lente que le pH-mètre,
+   résolution 0,01 mS/cm, bruit de lecture. */
+export class ConductivityMeter {
+  constructor({ tau = 0.30, noise = 0.02, resolution = 0.01 } = {}) {
+    this.tau = tau; this.noise = noise; this.resolution = resolution;
+    this.value = 0; this.target = 0;
+  }
+  setTarget(v) { this.target = v; }
+  update(dt) { this.value += (this.target - this.value) * (1 - Math.exp(-dt / this.tau)); }
+  read() {
+    const n = (Math.random() * 2 - 1) * this.noise;
+    const r = Math.round((this.value + n) / this.resolution) * this.resolution;
+    return Math.max(0, +r.toFixed(2));
+  }
+  reset() { this.value = 0; this.target = 0; }
+}
+
+/* Point d'équivalence conductimétrique : intersection des deux droites.
+   On repère le minimum de σ, puis on ajuste une droite sur les 3 derniers
+   millilitres avant ce minimum et une sur les 2 premiers après, et on les croise.
+   Ajuster sur toute la courbe serait faux : la dilution la courbe. */
+export function conductiEquivalence(points) {
+  if (!points || points.length < 10) return null;
+  let kMin = 0;
+  for (let i = 1; i < points.length; i++) if (points[i][1] < points[kMin][1]) kMin = i;
+  const vMin = points[kMin][0];
+  if (vMin - points[0][0] < 2.5) return null;                       // pas assez de recul à gauche
+  if (points[points.length - 1][0] - vMin < 1.2) return null;       // remontée trop courte
+
+  const fit = (arr) => {
+    const n = arr.length;
+    let sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (const [x, y] of arr) { sx += x; sy += y; sxx += x * x; sxy += x * y; }
+    const den = n * sxx - sx * sx;
+    if (Math.abs(den) < 1e-9) return null;
+    const a = (n * sxy - sx * sy) / den;
+    return { a, b: (sy - a * sx) / n };
+  };
+
+  const L = points.filter((p) => p[0] >= vMin - 3 && p[0] <= vMin);
+  const R = points.filter((p) => p[0] >= vMin && p[0] <= vMin + 2);
+  if (L.length < 4 || R.length < 4) return null;
+  const left = fit(L);
+  const right = fit(R);
+  if (!left || !right) return null;
+  if (!(right.a > 0.1 && left.a < -0.1)) return null;               // pentes de signes opposés
+  const vE = (right.b - left.b) / (left.a - right.a);
+  if (!isFinite(vE) || vE < vMin - 2.5 || vE > vMin + 2.5) return null;
+  return { volume: vE, slopeL: left.a, slopeR: right.a, vMin };
+}
+
+/* ================= pH papier et dilution =================
+   Couleur d'un papier indicateur universel, interpolée sur l'échelle usuelle. */
+const PAPER = [
+  [1, 0xd81e05], [3, 0xf07400], [5, 0xf3d400], [6, 0xc6dc00],
+  [7, 0x2ea043], [8, 0x009e8c], [9, 0x1c62b8], [11, 0x3b3fa8], [13, 0x6a1d8c],
+];
+export function pHPaperColor(pH) {
+  const p = Math.max(1, Math.min(13, pH));
+  for (let i = 0; i < PAPER.length - 1; i++) {
+    const [p0, c0] = PAPER[i], [p1, c1] = PAPER[i + 1];
+    if (p >= p0 && p <= p1) {
+      const t = (p - p0) / (p1 - p0);
+      const r = Math.round(((c0 >> 16) & 255) + (((c1 >> 16) & 255) - ((c0 >> 16) & 255)) * t);
+      const g = Math.round(((c0 >> 8) & 255) + (((c1 >> 8) & 255) - ((c0 >> 8) & 255)) * t);
+      const b = Math.round((c0 & 255) + ((c1 & 255) - (c0 & 255)) * t);
+      return (r << 16) | (g << 8) | b;
+    }
+  }
+  return 0x2ea043;
+}
+
 /* ---- Modèle du pH-mètre (ce que l'élève lit) ----
    Électrode du commerce : temps de réponse ~1 s, résolution 0,01,
    dérive de ±0,01 pH. On ne simule pas le vieillissement ni l'étalonnage. */

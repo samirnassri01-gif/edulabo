@@ -19,7 +19,7 @@ function cyl(r1, r2, h, seg = 20) {
   return new T.CylinderGeometry(r1, r2, h, seg, 1, false);
 }
 
-function blobTexture() {
+export function blobTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d');
@@ -34,7 +34,7 @@ function blobTexture() {
   return t;
 }
 
-function gradTexture() {
+export function gradTexture() {
   const c = document.createElement('canvas');
   c.width = 160; c.height = 1024;
   const g = c.getContext('2d');
@@ -56,7 +56,7 @@ function gradTexture() {
   return t;
 }
 
-function woodTexture() {
+export function woodTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
   const g = c.getContext('2d');
@@ -77,7 +77,7 @@ function woodTexture() {
   return t;
 }
 
-function labelTexture(lines, { w = 256, h = 128, bg = '#eef3fa', fg = '#0b3b82', size = 22 } = {}) {
+export function labelTexture(lines, { w = 256, h = 128, bg = '#eef3fa', fg = '#0b3b82', size = 22 } = {}) {
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const g = c.getContext('2d');
@@ -93,7 +93,7 @@ function labelTexture(lines, { w = 256, h = 128, bg = '#eef3fa', fg = '#0b3b82',
   return t;
 }
 
-export function buildLab({ high = false } = {}) {
+export function buildLab({ high = false, instrument = 'ph', clearLiquid = false } = {}) {
   const S = high ? 2 : 1;
   const HIGH = high;
   const root = new T.Group();
@@ -280,14 +280,15 @@ export function buildLab({ high = false } = {}) {
   const screen = new T.Mesh(new T.PlaneGeometry(0.054, 0.034), new T.MeshBasicMaterial({ map: scrTex }));
   screen.position.set(0, 0.068, 0.0155);
   meter.add(screen);
-  function drawScreen(text) {
+  function drawScreen(text, unit = 'pH') {
     sg.fillStyle = '#07130f'; sg.fillRect(0, 0, 256, 160);
     sg.strokeStyle = 'rgba(92,224,160,0.22)'; sg.lineWidth = 3; sg.strokeRect(3, 3, 250, 154);
     sg.fillStyle = '#7cf0b4'; sg.textAlign = 'right'; sg.textBaseline = 'middle';
     sg.font = '700 82px ui-monospace, monospace';
     sg.fillText(text, 198, 78);
     sg.font = '600 28px system-ui, sans-serif';
-    sg.fillText('pH', 238, 126);
+    sg.font = unit.length > 3 ? '600 22px system-ui, sans-serif' : '600 28px system-ui, sans-serif';
+    sg.fillText(unit, 238, 126);
     scrTex.needsUpdate = true;
   }
   drawScreen('7.00');
@@ -309,6 +310,20 @@ export function buildLab({ high = false } = {}) {
   const bulb = new T.Mesh(new T.SphereGeometry(0.004, 12, 8), M.glass);
   bulb.position.y = 0.042;
   probe.add(bulb);
+  // cellule conductimétrique : deux plaques de platine sur un corps isolant
+  const cell = new T.Group();
+  cell.visible = false;
+  probe.add(cell);
+  const pt = new T.MeshStandardMaterial({ color: 0xe6ecf4, roughness: 0.18, metalness: 0.95, envMapIntensity: 1.6 });
+  for (const dx of [-0.0042, 0.0042]) {
+    const plate = new T.Mesh(new T.BoxGeometry(0.0009, 0.022, 0.016), pt);
+    plate.position.set(dx, 0.030, 0);
+    cell.add(plate);
+  }
+  const cellBody = new T.Mesh(cyl(0.0036, 0.0036, 0.05, 12), M.plastic);
+  cellBody.position.y = 0.062;
+  cell.add(cellBody);
+  if (instrument === 'conducti') { bulb.visible = false; cell.visible = true; }
   const collar = new T.Mesh(cyl(0.0045, 0.0045, 0.012, 10), M.dark);
   collar.position.y = 0.232;
   probe.add(collar);
@@ -411,11 +426,19 @@ export function buildLab({ high = false } = {}) {
       M.liquid.color.setHex(hex);
       // en qualité haute, le verre transmet la scène : le liquide doit être
       // opaque pour être vu à travers, sinon la réfraction ne montre que le mur.
-      M.liquid.transparent = !HIGH;
-      M.liquid.opacity = HIGH ? 1 : opacity;
+      // Une solution incolore fait exception : opaque, elle ressemble à du lait.
+      if (HIGH && clearLiquid) {
+        M.liquid.transparent = true;
+        M.liquid.opacity = Math.min(0.74, opacity + 0.45);
+        surf.material.transparent = true;
+        surf.material.opacity = 0.5;
+      } else {
+        M.liquid.transparent = !HIGH;
+        M.liquid.opacity = HIGH ? 1 : opacity;
+        surf.material.transparent = !HIGH;
+        surf.material.opacity = HIGH ? 1 : 0.7;
+      }
       surf.material.color.setHex(hex);
-      surf.material.transparent = !HIGH;
-      surf.material.opacity = HIGH ? 1 : 0.7;
     },
     surfaceY() { return LAB.beakerY + surf.position.y; },
   };

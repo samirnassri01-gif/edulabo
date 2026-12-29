@@ -238,7 +238,7 @@ export function createStage(canvas, onTap) {
   }
 
   return {
-    renderer, scene, camera, target, view, resize, setQuality,
+    renderer, scene, camera, target, view, resize, setQuality, applyCamera,
     get tier() { return tier; },
     setTier,
     render() {
