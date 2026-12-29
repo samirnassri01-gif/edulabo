@@ -4,8 +4,8 @@ import {
 	NoBlending,
 	Vector2,
 	WebGLRenderTarget
-} from 'three';
-import { CopyShader } from './CopyShader.js';
+} from './three.module.min.js';
+import { CopyShader } from '../shaders/CopyShader.js';
 import { ShaderPass } from './ShaderPass.js';
 import { MaskPass } from './MaskPass.js';
 import { ClearMaskPass } from './MaskPass.js';
