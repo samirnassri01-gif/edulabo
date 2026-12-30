@@ -10,7 +10,7 @@ import {
   KINDS, R_CHOICES, E_MAX, ohmCurrent, rcVoltage, rcTau,
   rlCurrent, rlTau, rlcVoltage, rlcPeriod, rlcOmega, Meter, linearFit,
 } from './circuit.js';
-import { Plot, createChrome, makeQuality, fmt } from './expkit.js?v=3';
+import { Plot, createChrome, makeQuality, fmt } from './expkit.js?v=4';
 
 const params = new URLSearchParams(location.search);
 const kindId = KINDS[params.get('kind')] ? params.get('kind') : 'ohm';
@@ -33,8 +33,10 @@ const st = {
   closed: false,
   t: 0,
   points: [],       // ohm : [I, U] ; transitoires : [t, grandeur]
-  meterU: new Meter({ resolution: 0.01 }),
-  meterI: new Meter({ resolution: 0.001 }),
+  // 3AC : bruit de lecture ±0,001 A. 2BAC : ±1 %, la mesure bruitée fait partie de la leçon.
+  meterU: new Meter({ resolution: 0.01, noiseAbs: kindId === 'ohm' ? 0.005 : 0.01, noiseRel: 0 }),
+  meterI: new Meter({ resolution: 0.001, noiseAbs: kindId === 'ohm' ? 0.001 : 0, noiseRel: kindId === 'ohm' ? 0 : 0.01 }),
+  readR: null,
   tau: null,
 };
 
@@ -89,6 +91,7 @@ const el = {
   g1k: document.getElementById('g1k'), g1: document.getElementById('g1'),
   g2k: document.getElementById('g2k'), g2: document.getElementById('g2'),
   g3: document.getElementById('g3'), g3k: document.getElementById('g3k'),
+  measNote: document.getElementById('measNote'),
   pickE: document.getElementById('pickE'), pickR: document.getElementById('pickR'),
   pickC: document.getElementById('pickC'), pickL: document.getElementById('pickL'),
   rowR: document.getElementById('rowR'), rowC: document.getElementById('rowC'), rowL: document.getElementById('rowL'),
@@ -100,6 +103,11 @@ const el = {
 
 el.title.textContent = K.title;
 el.subtitle.textContent = `${K.level} · ${K.sub}`;
+if (el.measNote) {
+  el.measNote.textContent = kindId === 'ohm'
+    ? 'Palier 3AC · lecture à ±0,001 A près'
+    : 'Palier 2BAC · lecture bruitée à ±1 % : l\'incertitude de mesure fait partie de la leçon';
+}
 el.badge.textContent = kindId === 'ohm' ? 'U en V · I en A' : kindId === 'rl' ? 'i en A · t en s' : 'u en V · t en s';
 el.eqSense.textContent = `${K.title} · ${K.level}`;
 el.eqLine.textContent = K.sub;
@@ -130,7 +138,7 @@ function buildParams() {
 
 function reset() {
   configurePlot();
-  st.closed = false; st.frozen = false; st.t = 0; st.points = []; st.tau = null; st._k = 0;
+  st.closed = false; st.frozen = false; st.t = 0; st.points = []; st.tau = null; st._k = 0; st.readR = null;
   st.meterU.reset(); st.meterI.reset();
   lab.setSwitch(false);
   lab.setVolt('—'); lab.setAmp('—');
@@ -297,8 +305,9 @@ function frame(now) {
       }
     }
     const v = value(st.t);
-    st.meterU.setTarget(v.U);
-    st.meterI.setTarget(v.I);
+    // interrupteur ouvert : aucune grandeur dans le circuit
+    st.meterU.setTarget(st.closed ? v.U : 0);
+    st.meterI.setTarget(st.closed ? v.I : 0);
   }
   st.meterU.update(dt); st.meterI.update(dt);
 
@@ -321,8 +330,8 @@ function frame(now) {
     }
     if (kindId === 'ohm') {
       el.g3k.textContent = 'Résistance lue';
-      const last = st.points[st.points.length - 1];
-      el.g3.innerHTML = last ? `${fmt(st.R, 0)}<small> Ω</small>` : '—';
+      if (st.closed && i > 0.004) st.readR = u / i;
+      el.g3.innerHTML = st.closed && st.readR ? `${fmt(st.readR, 0)}<small> Ω</small>` : '—';
     } else {
       el.g3.innerHTML = `${fmt(st.t, 2)}<small> s</small>`;
     }

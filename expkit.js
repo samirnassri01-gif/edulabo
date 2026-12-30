@@ -213,7 +213,10 @@ export class Plot {
     for (let i = 0; i <= nx; i++) {
       const v = this.xMin + i * this.xStep;
       const label = this.xFmt ? this.xFmt(v) : v.toFixed(xDec).replace('.', ',');
-      g.fillText(label, this.X(v), padT + ih + 4);
+      const x = this.X(v);
+      // les extrémités sont alignées vers l'intérieur pour ne pas être coupées
+      g.textAlign = i === 0 ? 'left' : i === nx ? 'right' : 'center';
+      g.fillText(label, Math.min(Math.max(x, padL), padL + iw), padT + ih + 4);
     }
     g.textAlign = 'right'; g.textBaseline = 'bottom';
     g.fillText(this.xLabel, padL + iw - 2, padT + ih - 3);

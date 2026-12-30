@@ -61,14 +61,21 @@ export function rlcPeriod(L, C, R) {
    Un voltmètre et un ampèremètre de paillasse : résolution finie, petite
    dérive de lecture. Ils ne bougent pas instantanément. */
 export class Meter {
-  constructor({ tau = 0.12, resolution = 0.01, noise = 0.004 } = {}) {
-    this.tau = tau; this.resolution = resolution; this.noise = noise;
+  constructor({ tau = 0.12, resolution = 0.01, noiseAbs = 0.001, noiseRel = 0 } = {}) {
+    this.tau = tau; this.resolution = resolution;
+    this.noiseAbs = noiseAbs; this.noiseRel = noiseRel;
     this.value = 0; this.target = 0;
   }
   setTarget(v) { this.target = v; }
-  update(dt) { this.value += (this.target - this.value) * (1 - Math.exp(-dt / this.tau)); }
+  update(dt) {
+    this.value += (this.target - this.value) * (1 - Math.exp(-dt / this.tau));
+    // interrupteur ouvert : l'aiguille revient exactement à zéro
+    if (this.target === 0 && Math.abs(this.value) < 1e-4) this.value = 0;
+  }
   read() {
-    const n = (Math.random() * 2 - 1) * this.noise;
+    if (this.value === 0 && this.target === 0) return 0;
+    const amp = this.noiseAbs + this.noiseRel * Math.abs(this.value);
+    const n = (Math.random() * 2 - 1) * amp;
     const r = Math.round((this.value + n) / this.resolution) * this.resolution;
     return +r.toFixed(3);
   }
