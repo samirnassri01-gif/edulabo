@@ -3,9 +3,6 @@
    c'est ce qui tient sur un téléphone d'entrée de gamme sans chauffer. */
 
 import * as THREE from './three.module.min.js';
-import { EffectComposer } from './EffectComposer.js';
-import { RenderPass } from './RenderPass.js';
-import { UnrealBloomPass } from './UnrealBloomPass.js';
 
 export function createStage(canvas, onTap) {
   const renderer = new THREE.WebGLRenderer({
@@ -185,19 +182,11 @@ export function createStage(canvas, onTap) {
   resize();
 
   // ---- niveaux de qualité
-  function buildComposer() {
-    if (composer) return;
-    composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.34, 0.42, 1.05);
-    composer.addPass(bloom);
-    composer.setSize(renderer.domElement.width, renderer.domElement.height);
-  }
-  function dropComposer() {
-    if (!composer) return;
-    composer.passes.forEach((p) => p.dispose && p.dispose());
-    composer = null; bloom = null;
-  }
+  // Le post-traitement (bloom) a été retiré : les fichiers addons importaient
+  // three par un chemin qui ne survit pas à la publication à plat. Le palier
+  // haute garde les ombres, le tone mapping et le suréchantillonnage.
+  function buildComposer() {}
+  function dropComposer() {}
   function setTier(t) {
     tier = t === 'high' ? 'high' : 'light';
     if (tier === 'high') {
