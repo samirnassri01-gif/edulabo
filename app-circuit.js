@@ -171,9 +171,10 @@ el.sw.addEventListener('click', () => {
 el.measure.addEventListener('click', () => {
   if (!st.closed) { chrome.toast('Ferme d\'abord l\'interrupteur.'); return; }
   if (kindId === 'ohm') {
-    // on relève sur le régime établi : l'affichage et le point tracé disent la même chose
-    st.meterU.value = st.meterU.target;
-    st.meterI.value = st.meterI.target;
+    // on relève sur le régime établi : l'affichage, le message et le point tracé disent la même chose
+    const vv = value(st.t);
+    st.meterU.value = vv.U;
+    st.meterI.value = vv.I;
     const I = st.meterI.read(), U = st.meterU.read();
     if (I <= 0.0005) { chrome.toast('Intensité trop faible pour être lue.'); return; }
     st.points.push([I, U]);
