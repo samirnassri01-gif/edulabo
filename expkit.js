@@ -204,7 +204,7 @@ export class Plot {
     }
     g.textAlign = 'center'; g.textBaseline = 'top';
     for (let v = this.xMin; v <= this.xMax + 1e-9; v += this.xStep) {
-      g.fillText(String(+v.toFixed(1)), this.X(v), padT + ih + 4);
+      g.fillText(this.xFmt ? this.xFmt(v) : String(+v.toFixed(1)), this.X(v), padT + ih + 4);
     }
     g.textAlign = 'right'; g.textBaseline = 'bottom';
     g.fillText(this.xLabel, padL + iw - 2, padT + ih - 3);
