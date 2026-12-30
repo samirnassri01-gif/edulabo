@@ -88,10 +88,10 @@ function buildScene(high) {
   liquidMat = new THREE.MeshStandardMaterial({
     color: 0xd6ecff, transparent: true, opacity: 0.4, roughness: 0.05, envMapIntensity: 1.4,
   });
-  liquid = new THREE.Mesh(new THREE.CylinderGeometry(beakerR - 0.0015, beakerR - 0.0015, 1, 26 * S), liquidMat);
+  liquid = new THREE.Mesh(new THREE.CylinderGeometry(beakerR - 0.0015, beakerR - 0.0015, 1, 26 * S, 1, true), liquidMat);
   beaker.add(liquid);
   surf = new THREE.Mesh(new THREE.CircleGeometry(beakerR - 0.0015, 26 * S),
-    new THREE.MeshStandardMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.55, roughness: 0.06, metalness: 0.12, envMapIntensity: 1.6 }));
+    new THREE.MeshStandardMaterial({ color: 0xdcecff, transparent: true, opacity: 0.42, roughness: 0.3, metalness: 0.04, envMapIntensity: 1.1 }));
   surf.rotation.x = -Math.PI / 2;
   beaker.add(surf);
   setLiquidLevel(V_ACID);
@@ -153,7 +153,7 @@ function refreshVisuals() {
     strip.visible = st.dipped;
     const f = st.m0 > 0 ? Math.max(0.06, st.m / st.m0) : 1;
     strip.scale.y = f;
-    strip.position.y = 0.104 - 0.030 * f;
+    strip.position.y = 0.030 + 0.030 * f;   // bas de la lame à 0,030 m : toujours dans le liquide
   }
   const met = st.metal ? METALS[st.metal] : null;
   if (met && st.nH2 > 0) liquidMat.color.setHex(met.tint);
@@ -373,7 +373,7 @@ function frame(now) {
   if (strip.visible) {
     const f = st.m0 > 0 ? Math.max(0.06, st.m / st.m0) : 1;
     strip.scale.y = f;
-    strip.position.y = 0.104 - 0.030 * f;
+    strip.position.y = 0.030 + 0.030 * f;   // bas de la lame à 0,030 m : toujours dans le liquide
   }
 
   // bulles : débit proportionnel à la vitesse de réaction

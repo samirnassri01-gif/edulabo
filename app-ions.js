@@ -192,11 +192,15 @@ function pour(r) {
   });
 }
 
+/* On n'affiche que le DERNIER test du tube : deux résultats de deux réactifs
+   différents empilés se contredisaient à l'écran. Le carnet garde tout. */
 function updateObs() {
   if (st.tube == null) { el.obsRead.textContent = '—'; return; }
   const i = st.tube;
-  const done = st.obs[i].filter(Boolean);
-  el.obsRead.textContent = done.length ? done.join(' · ') : 'pas encore testé';
+  const o = st.obs[i];
+  if (o[1]) el.obsRead.textContent = `NaOH : ${o[1]}`;
+  else if (o[0]) el.obsRead.textContent = `AgNO₃ : ${o[0]}`;
+  else el.obsRead.textContent = 'pas encore testé';
 }
 
 function onTap(nx, ny) {

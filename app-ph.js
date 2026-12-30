@@ -4,7 +4,7 @@
 
 import * as THREE from './three.module.min.js';
 import { createStage } from './scene.js';
-import { buildLab, LAB } from './lab.js';
+import { buildPhLab } from './lab-ph.js';
 import { pHExact, pHMeter, pHPaperColor } from './chemistry.js';
 import { createChrome, makeQuality, fmt } from './expkit.js';
 
@@ -38,9 +38,13 @@ const st = {
 
 const canvas = document.getElementById('gl');
 const chrome = createChrome();
-let lab = buildLab({ high: false, clearLiquid: true });
+let lab = buildPhLab({ high: false });
 const stage = createStage(canvas, null);
 stage.scene.add(lab.root);
+stage.target.set(0, 0.072, 0.012);
+stage.view.radius = 0.50;
+stage.view.polar = 1.42;
+stage.applyCamera();
 const q = makeQuality({ stage, chrome, onRebuild: (high) => rebuildLab(high) });
 
 /* ---------------- bandelette de papier pH ---------------- */
@@ -69,13 +73,11 @@ function rebuildLab(high) {
     if (o.material && o.material.map) o.material.map.dispose();
     if (o.material && o.material.dispose) o.material.dispose();
   });
-  lab = buildLab({ high, clearLiquid: true });
+  lab = buildPhLab({ high });
   stage.scene.add(lab.root);
-  lab.probe.position.y = st.probeIn ? 0 : 0.075;
-  lab.pipette.visible = false;
-  lab.setBuretteFraction(0);
+  lab.probe.position.y = st.probeIn ? 0 : 0.105;
   lab.setBeakerVolume(st.vol, 100);
-  lab.setLiquidColor(0xd8ecff, 0.26);
+  lab.setLiquidColor(0xd8ecff, 0.28);
   lab.drawScreen(st.probeIn ? st.meter.read().toFixed(2) : '—');
   buildStrip();
   if (st.paper) {
@@ -144,7 +146,7 @@ function chooseSolution(s, btn) {
   st.log = [];
   st.meter.reset();
   st.meter.value = pHOf(s, 1);
-  lab.probe.position.y = 0.075;
+  lab.probe.position.y = 0.105;
   stripGrp.visible = false;
   paperMat.color.setHex(0xf3d400);
   el.paper.textContent = '—';
@@ -207,7 +209,7 @@ function dipProbe() {
   updateButtons();
   const down = !st.probeIn;
   tween(0.9, (k) => {
-    lab.probe.position.y = down ? 0.075 * (1 - ease(k)) : 0.075 * ease(k);
+    lab.probe.position.y = down ? 0.105 * (1 - ease(k)) : 0.105 * ease(k);
   }, () => {
     st.probeIn = down;
     st.busy = false;
@@ -229,7 +231,7 @@ function dilute() {
   st.busy = true;
   if (st.probeIn) {
     st.probeIn = false;
-    lab.probe.position.y = 0.075;
+    lab.probe.position.y = 0.105;
     st.log.push({ what: 'pH-mètre', v: st.meter.read(), d: st.dilution });
   }
   updateButtons();
@@ -263,7 +265,7 @@ function resetAll() {
   st.sol = null; st.dilution = 1; st.vol = 0; st.paper = null; st.probeIn = false;
   st.log = []; st.busy = false; st.meter.reset(); st.meter.value = 7;
   document.querySelectorAll('#solutions .pick').forEach((x) => x.classList.remove('on'));
-  lab.probe.position.y = 0.075;
+  lab.probe.position.y = 0.105;
   lab.setBeakerVolume(0, 100);
   stripGrp.visible = false;
   el.paper.textContent = '—';
