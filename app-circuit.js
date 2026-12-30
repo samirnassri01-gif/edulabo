@@ -10,7 +10,7 @@ import {
   KINDS, R_CHOICES, E_MAX, ohmCurrent, rcVoltage, rcTau,
   rlCurrent, rlTau, rlcVoltage, rlcPeriod, rlcOmega, Meter, linearFit,
 } from './circuit.js';
-import { Plot, createChrome, makeQuality, fmt } from './expkit.js';
+import { Plot, createChrome, makeQuality, fmt } from './expkit.js?v=3';
 
 const params = new URLSearchParams(location.search);
 const kindId = KINDS[params.get('kind')] ? params.get('kind') : 'ohm';
@@ -62,11 +62,11 @@ function configurePlot() {
   if (kindId === 'ohm') {
     plot.config({ xMin: 0, xMax: 0.25, yMin: 0, yMax: 12, xStep: 0.05, yStep: 2, xLabel: 'I (A)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(2).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
   } else if (kindId === 'rc') {
-    plot.config({ xMin: 0, xMax: 5, yMin: 0, yMax: 10, xStep: 1, yStep: 2, xLabel: 't (s)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(1).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
+    plot.config({ xMin: 0, xMax: 5, yMin: 0, yMax: st.E <= 3 ? 4 : st.E <= 6 ? 7 : 10, xStep: 1, yStep: st.E <= 3 ? 1 : 2, xLabel: 't (s)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(1).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
   } else if (kindId === 'rl') {
-    plot.config({ xMin: 0, xMax: 0.3, yMin: 0, yMax: 1.0, xStep: 0.05, yStep: 0.2, xLabel: 't (s)', yLabel: '', color: '#a1650f', xFmt: (v) => v.toFixed(1).replace('.', ','), yFmt: (v) => v.toFixed(1).replace('.', ',') });
+    plot.config({ xMin: 0, xMax: 0.3, yMin: 0, yMax: 0.4, xStep: 0.05, yStep: 0.1, xLabel: 't (s)', yLabel: '', color: '#a1650f', xFmt: (v) => v.toFixed(2).replace('.', ','), yFmt: (v) => v.toFixed(1).replace('.', ',') });
   } else {
-    plot.config({ xMin: 0, xMax: 0.2, yMin: -6, yMax: 6, xStep: 0.05, yStep: 2, xLabel: 't (s)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(2).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
+    plot.config({ xMin: 0, xMax: 0.15, yMin: -4, yMax: 4, xStep: 0.05, yStep: 1, xLabel: 't (s)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(2).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
   }
 }
 configurePlot();
@@ -87,7 +87,7 @@ const el = {
   phase: document.getElementById('phaseChip'),
   g1k: document.getElementById('g1k'), g1: document.getElementById('g1'),
   g2k: document.getElementById('g2k'), g2: document.getElementById('g2'),
-  g3: document.getElementById('g3'),
+  g3: document.getElementById('g3'), g3k: document.getElementById('g3k'),
   pickE: document.getElementById('pickE'), pickR: document.getElementById('pickR'),
   pickC: document.getElementById('pickC'), pickL: document.getElementById('pickL'),
   rowR: document.getElementById('rowR'), rowC: document.getElementById('rowC'), rowL: document.getElementById('rowL'),
@@ -128,7 +128,8 @@ function buildParams() {
 }
 
 function reset() {
-  st.closed = false; st.t = 0; st.points = []; st.tau = null;
+  configurePlot();
+  st.closed = false; st.frozen = false; st.t = 0; st.points = []; st.tau = null; st._k = 0;
   st.meterU.reset(); st.meterI.reset();
   lab.setSwitch(false);
   lab.setVolt('—'); lab.setAmp('—');
@@ -137,14 +138,17 @@ function reset() {
   el.finishRow.hidden = true;
   el.phase.textContent = kindId === 'ohm' ? '1 · Montage' : '1 · Montage';
   el.g1.textContent = '—'; el.g2.textContent = '—';
-  el.g3.innerHTML = '0,0<small> s</small>';
+  el.g3.innerHTML = kindId === 'ohm' ? '—' : '0,0<small> s</small>';
+  el.g3k.textContent = kindId === 'ohm' ? 'Résistance lue' : 'Temps';
 }
 
 el.sw.addEventListener('click', () => {
   st.closed = !st.closed;
+  st.frozen = false;
   lab.setSwitch(st.closed);
   if (st.closed) {
     st.t = 0; st.points = [];
+    if (kindId !== 'ohm') st.points.push([0, +(kindId === 'rl' ? 0 : st.E).toFixed(4)]);
     plot.setPoints([]); plot.setMarkers([]);
     el.swLabel.textContent = kindId === 'ohm' ? 'Couper' : 'Ouvrir l\'interrupteur';
     el.phase.textContent = kindId === 'ohm' ? '2 · Mesures' : '2 · Enregistrement';
@@ -275,14 +279,20 @@ function frame(now) {
   q.setEma(raw * 1000);
   q.probeTick(now, raw * 1000);
 
-  if (st.closed) {
+  if (st.closed && !st.frozen) {
     acc += dt;
-    while (acc > 1 / 120) {
-      st.t += 1 / 120;
-      acc -= 1 / 120;
+    const h = 1 / 1000;                 // pas de calcul : 1 ms
+    const every = kindId === 'rlc' ? 1 : 8;   // un point tous les 1 ou 8 ms
+    while (acc > h) {
+      st.t += h;
+      acc -= h;
       if (kindId !== 'ohm') {
-        const v = value(st.t);
-        st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
+        st._k = (st._k || 0) + 1;
+        if (st._k % every === 0) {
+          const v = value(st.t);
+          st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
+          if (st.points.length > 1600) st.points.splice(1, 300);
+        }
       }
     }
     const v = value(st.t);
@@ -308,10 +318,15 @@ function frame(now) {
       el.g2.innerHTML = kindId === 'rc' ? `${fmt(i, 4)}<small> A</small>` : `${fmt(rlcOmega(st.L, st.C, st.R).alpha, 0)}<small> s⁻¹</small>`;
       lab.setVolt(u.toFixed(2)); lab.setAmp(kindId === 'rc' ? i.toFixed(3) : '—');
     }
-    el.g3.innerHTML = `${fmt(st.t, 2)}<small> s</small>`;
+    if (kindId === 'ohm') {
+      el.g3k.textContent = 'Résistance lue';
+      const last = st.points[st.points.length - 1];
+      el.g3.innerHTML = last ? `${fmt(st.R, 0)}<small> Ω</small>` : '—';
+    } else {
+      el.g3.innerHTML = `${fmt(st.t, 2)}<small> s</small>`;
+    }
     if (kindId !== 'ohm' && st.closed) {
-      const shown = st.points.filter((_, k) => k % 3 === 0);
-      plot.setPoints(shown);
+      plot.setPoints(st.points);
     }
   }
 
@@ -335,16 +350,22 @@ window.__edulabo = {
   toggle: () => el.sw.click(),
   settle: () => { const v = value(st.t); st.meterU.value = st.meterU.target = v.U; st.meterI.value = st.meterI.target = v.I; },
   measure: () => el.measure.click(),
-  run: (sec) => { // avance le temps pour les captures
+  run: (sec) => { // avance le temps pour les captures, puis fige l'image
     if (!st.closed) el.sw.click();
-    for (let i = 0; i < sec * 120; i++) {
-      st.t += 1 / 120;
-      const v = value(st.t);
-      st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
+    const h = 1 / 1000;
+    const every = kindId === 'rlc' ? 1 : 8;
+    let k = 0;
+    for (let i = 0; i < sec * 1000; i++) {
+      st.t += h;
+      if (kindId !== 'ohm' && (++k % every === 0)) {
+        const v = value(st.t);
+        st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
+      }
     }
+    st.frozen = true;
     st.meterU.value = st.meterU.target = value(st.t).U;
     st.meterI.value = st.meterI.target = value(st.t).I;
-    if (kindId !== 'ohm') plot.setPoints(st.points.filter((_, k) => k % 3 === 0));
+    if (kindId !== 'ohm') plot.setPoints(st.points);
   },
   pick: (key, v) => {
     const host = { E: el.pickE, R: el.pickR, C: el.pickC, L: el.pickL }[key];

@@ -183,10 +183,14 @@ export class Plot {
 
     g.strokeStyle = '#d3ddec';
     g.lineWidth = 1;
-    for (let v = this.xMin; v <= this.xMax + 1e-9; v += this.xStep) {
+    const gx = Math.max(1, Math.round((this.xMax - this.xMin) / this.xStep));
+    for (let i = 0; i <= gx; i++) {
+      const v = this.xMin + i * this.xStep;
       g.beginPath(); g.moveTo(this.X(v), padT); g.lineTo(this.X(v), padT + ih); g.stroke();
     }
-    for (let p = this.yMin; p <= this.yMax + 1e-9; p += this.yStep) {
+    const gy = Math.max(1, Math.round((this.yMax - this.yMin) / this.yStep));
+    for (let i = 0; i <= gy; i++) {
+      const p = this.yMin + i * this.yStep;
       g.beginPath(); g.moveTo(padL, this.Y(p)); g.lineTo(padL + iw, this.Y(p)); g.stroke();
     }
     g.strokeStyle = '#9aabc4';
@@ -197,14 +201,19 @@ export class Plot {
     g.fillStyle = '#4a5c78';
     g.font = '9.5px ui-monospace, monospace';
     g.textAlign = 'right'; g.textBaseline = 'middle';
-    const yLab = (this.yMax - this.yMin) / this.yStep;
+    const yLab = Math.max(1, Math.round((this.yMax - this.yMin) / this.yStep));
+    const yDec = this.yStep >= 1 ? 0 : this.yStep >= 0.1 ? 1 : 2;
     for (let i = 0; i <= yLab; i++) {
       const v = this.yMin + i * this.yStep;
-      g.fillText(this.yFmt ? this.yFmt(v) : String(+v.toFixed(2)), padL - 4, this.Y(v));
+      g.fillText(this.yFmt ? this.yFmt(v) : v.toFixed(yDec).replace('.', ','), padL - 4, this.Y(v));
     }
     g.textAlign = 'center'; g.textBaseline = 'top';
-    for (let v = this.xMin; v <= this.xMax + 1e-9; v += this.xStep) {
-      g.fillText(this.xFmt ? this.xFmt(v) : String(+v.toFixed(1)), this.X(v), padT + ih + 4);
+    const nx = Math.max(1, Math.round((this.xMax - this.xMin) / this.xStep));
+    const xDec = this.xStep >= 1 ? 0 : this.xStep >= 0.1 ? 1 : this.xStep >= 0.01 ? 2 : 3;
+    for (let i = 0; i <= nx; i++) {
+      const v = this.xMin + i * this.xStep;
+      const label = this.xFmt ? this.xFmt(v) : v.toFixed(xDec).replace('.', ',');
+      g.fillText(label, this.X(v), padT + ih + 4);
     }
     g.textAlign = 'right'; g.textBaseline = 'bottom';
     g.fillText(this.xLabel, padL + iw - 2, padT + ih - 3);
