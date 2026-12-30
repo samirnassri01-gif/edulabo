@@ -59,6 +59,7 @@ const q = makeQuality({ stage, chrome, onRebuild: (high) => {
 /* ---------------- tracé ---------------- */
 const plot = new Plot(document.getElementById('plot'));
 function configurePlot() {
+  st.xMax = kindId === 'ohm' ? 0.25 : kindId === 'rc' ? 5 : kindId === 'rl' ? 0.3 : 0.15;
   if (kindId === 'ohm') {
     plot.config({ xMin: 0, xMax: 0.25, yMin: 0, yMax: 12, xStep: 0.05, yStep: 2, xLabel: 'I (A)', yLabel: '', color: '#2f6bff', xFmt: (v) => v.toFixed(2).replace('.', ','), yFmt: (v) => String(Math.round(v)) });
   } else if (kindId === 'rc') {
@@ -288,10 +289,10 @@ function frame(now) {
       acc -= h;
       if (kindId !== 'ohm') {
         st._k = (st._k || 0) + 1;
-        if (st._k % every === 0) {
+        if (st._k % every === 0 && st.t <= st.xMax) {
           const v = value(st.t);
           st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
-          if (st.points.length > 1600) st.points.splice(1, 300);
+          if (st.points.length > 1700) st.points.splice(1, 200);
         }
       }
     }
@@ -357,7 +358,7 @@ window.__edulabo = {
     let k = 0;
     for (let i = 0; i < sec * 1000; i++) {
       st.t += h;
-      if (kindId !== 'ohm' && (++k % every === 0)) {
+      if (kindId !== 'ohm' && (++k % every === 0) && st.t <= st.xMax) {
         const v = value(st.t);
         st.points.push([+st.t.toFixed(4), +(kindId === 'rl' ? v.I : v.U).toFixed(4)]);
       }
